@@ -30,7 +30,7 @@ OAuth 2.0作为一个业界的授权代理模式，已经有广泛的应用。�
 | 授权方式 | oidc + oauth2 + saml + exchange | oidc + oauth2 | oauth2 | oidc + oauth2 | oidc + oauth2 |
 | Token的颁发实现 |  自定义  | Spring Authorization Server + 自定义oidc实现 | Spring Authorization Server | Spring Authorization Server + 自定义token颁发 |  自定义token颁发 + 自定义oidc实现  |
 | Token类别 |  JWT  | JWT | UUID | JWT |  JWT |
-| Token单向解密 |  支持? | 不支持 | 不支持 | 不支持 | 支持 |
+| Token单向解密 |  支持 | 不支持 | 不支持 | 不支持 | 支持 |
 | 权限控制  | java web filter | java web filter | spring filter chain | spring filter chain | spring filter chain |
 | 认证源 |   ldap + db + social(oauth2)   |  ldap + db + social(oauth2)  |  ldap + db + social(oauth2)  | 无 |  ldap + db + social(oauth2)  |
 | 扩展插件机制  |  java spi   | 自定义spi | spring aop + filter configurer | 无插件扩展? | spring bean |
