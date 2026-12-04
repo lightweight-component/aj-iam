@@ -1,5 +1,6 @@
 package com.ajaxjs.iam.permission;
 
+import com.ajaxjs.util.ObjectHelper;
 import lombok.Data;
 
 import java.util.Map;
@@ -47,11 +48,13 @@ public class PermissionEntity {
      * @return
      */
     public boolean check(Map<String, Long> mp) {
+        if (ObjectHelper.isEmpty(mp))
+            return false;
+
         for (String role : mp.keySet()) {
             Long permissionValue = mp.get(role);
 
-            if (PermissionControl.check(permissionValue, index)) {
-                System.out.println(role + "----------------");
+            if (permissionValue != null && PermissionControl.check(permissionValue, index)) {
                 return true;
             }
         }

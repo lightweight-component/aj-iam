@@ -1,5 +1,17 @@
 <template>
-  <div class="layout">
+  <main v-if="access !== 'allowed'" style="padding: 48px; text-align: center;">
+    <p v-if="access === 'checking'" role="status">正在验证后台访问权限…</p>
+    <template v-else-if="access === 'denied'">
+      <p role="alert">当前账号没有后台管理权限，禁止访问。</p>
+      <Button type="primary" style="margin-top: 16px;" :loading="switchingAccount" @click="switchAccount">
+        退出并切换账号
+      </Button>
+      <p v-if="switchAccountError" role="alert">{{ switchAccountError }}</p>
+    </template>
+    <p v-else-if="access === 'unavailable'" role="alert">暂时无法验证后台管理权限，请刷新后重试。</p>
+    <Button v-else type="primary" @click="login">登录</Button>
+  </main>
+  <div v-else class="layout">
     <Layout :style="{ minHeight: '100vh' }">
       <Sider collapsible hide-trigger :width="224" :collapsed-width="78" v-model="isCollapsed">
         <Menu active-name="" theme="dark" width="auto" :class="menuitemClasses" style="margin-top: 64px;">
@@ -112,11 +124,16 @@
 </template>
 
 <script lang="ts">
-import { promptLogin } from '../common/utils';
+import { promptLogin, startLogin } from '../common/utils';
+
+type Access = 'checking' | 'allowed' | 'unauthenticated' | 'denied' | 'unavailable';
 
 export default {
   data() {
     return {
+      access: 'checking' as Access,
+      switchingAccount: false,
+      switchAccountError: '',
       userLoginId: '',
       avatarUrl: '',
       isCollapsed: false
@@ -134,17 +151,61 @@ export default {
       ]
     }
   },
+  methods: {
+    login: startLogin,
+    async switchAccount(): Promise<void> {
+      if (this.switchingAccount) return;
+
+      this.switchingAccount = true;
+      this.switchAccountError = '';
+      try {
+        const response = await fetch('/iam_api/user_login/logout', {
+          credentials: 'same-origin',
+          cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('退出请求失败');
+
+        const result = await response.json();
+        if (result !== true && !((result?.status === 1 || result?.status === true) && result.data === true))
+          throw new Error('退出未成功');
+
+        localStorage.removeItem('userInfo');
+        localStorage.removeItem('isLoggedIn');
+        startLogin();
+      } catch {
+        this.switchAccountError = '退出失败，请重试。';
+        this.switchingAccount = false;
+      }
+    }
+  },
   async mounted(): Promise<void> {
     try {
-      const response = await fetch(`${window.config.iamApi}/curr_user`);
+      const permissionResponse = await fetch('/iam_api/client/mod_per_check', {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
 
-      if (response.status === 401) {
+      if (permissionResponse.status === 401) {
+        this.access = 'unauthenticated';
         promptLogin();
         return;
       }
 
-      if (!response.ok) return;
+      if (!permissionResponse.ok) {
+        this.access = permissionResponse.status === 403 ? 'denied' : 'unavailable';
+        return;
+      }
 
+      const permission = await permissionResponse.json();
+      if (permission !== true && !((permission?.status === 1 || permission?.status === true) && permission.data === true)) {
+        this.access = 'denied';
+        return;
+      }
+
+      this.access = 'allowed';
+
+      const response = await fetch(`${window.config.iamApi}/curr_user`);
+      if (!response.ok) return;
       const result = await response.json();
       const user = result.data ?? result;
       if (typeof user.loginId !== 'string') return;
@@ -152,7 +213,8 @@ export default {
       this.userLoginId = user.loginId;
       this.avatarUrl = user.avatarBlob ? 'data:image/;base64,' + user.avatarBlob : '';
     } catch (error) {
-      console.error('无法加载当前用户', error);
+      if (this.access === 'checking') this.access = 'unavailable';
+      console.error('无法完成后台会话检查', error);
     }
   }
 }

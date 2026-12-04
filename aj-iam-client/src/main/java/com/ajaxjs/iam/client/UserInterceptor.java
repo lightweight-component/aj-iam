@@ -104,6 +104,7 @@ public class UserInterceptor implements HandlerInterceptor {
                 return returnErrorMsg(401, response);
 
             String jsonUser;
+            JWebToken jwt = null;
 
             switch (cacheType) {
 //                case "redis":
@@ -118,7 +119,7 @@ public class UserInterceptor implements HandlerInterceptor {
                         jsonUser = getUserFromJvmHash.apply(token);
                     break;
                 case "jwt":
-                    JWebToken jwt = JWebTokenMgr.parse(token);
+                    jwt = JWebTokenMgr.parse(token);
                     TokenValidDetail tokenValidDetail = jWebTokenMgr.validAndDetail(jwt);
 //                    boolean isValid = jWebTokenMgr.isValid(jwt);
                     RefreshJWT refreshJWT = new RefreshJWT(tokenValidDetail, request, response, this);
@@ -157,6 +158,10 @@ public class UserInterceptor implements HandlerInterceptor {
             if (StringUtils.hasText(jsonUser)) {
                 SimpleUser user = JsonUtil.fromJson(jsonUser, SimpleUser.class);
                 request.setAttribute(UserConstants.USER_KEY_IN_REQUEST, user);
+
+                // save permissions
+                if (jwt != null)
+                    request.setAttribute(UserConstants.JWT_IN_REQUEST, jwt.getPayload());
 
                 return true;
             } else

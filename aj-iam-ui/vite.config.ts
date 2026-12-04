@@ -15,6 +15,7 @@ export default defineConfig({
     proxy: {
       '^/iam_api(?=/|\\?|$)': iamProxy,
       '^/iam_login(?=/|\\?|$)': iamProxy,
+      '^/pages/kuiniu_login(?=/|\\?|$)': iamProxy,
       '^/iam_admin_api(?=/|\\?|$)': {
         ...iamProxy,
         rewrite: (path) => path.replace(/^\/iam_admin_api/, '/iam_api'),

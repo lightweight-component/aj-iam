@@ -9,11 +9,11 @@ layout: layouts/docs.njk
 
 # OIDC 授权码登录接入
 
-本文以 AJ-IAM 管理端为例。线上管理端部署在 `https://wyndme.cn/admin/`，同域提供 `/iam_login/` 登录页和 `/iam_api/` 接口。本地开发时，Vite 将登录页和接口转发到线上 IAM，浏览器仍停留在 `http://localhost:5173/`。
+本文以 AJ-IAM 管理端为例。线上管理端部署在 `https://wyndme.cn/admin/`， 同域提供 `/iam_login/` 登录页和 `/iam_api/` 接口。本地开发时，Vite 将登录页和接口转发到线上 IAM，浏览器仍停留在 `http://localhost:5173/`。
 
 ## 从前端发起登录
 
-管理端启动时通过 `GET /iam_admin_api/curr_user` 获取当前用户。收到 HTTP 401 时提示用户登录；用户确认后，浏览器导航到 `/iam_api/client/to_login`：
+管理端启动时先调用 `GET /iam_api/client/mod_per_check` 检查后台访问权限。收到 HTTP 401 时提示用户登录。用户确认后，浏览器导航到 `/iam_api/client/to_login`：
 
 ```ts
 const params = new URLSearchParams({
@@ -67,7 +67,29 @@ grant_type=authorization_code&code=<表单编码后的授权码>&state=<表单�
 | `Max-Age` | 259200 秒（3 天）；JWT 自身的过期时间仍由服务端校验 |
 | `Secure` | 当前未开启，线上 HTTPS 部署应开启 |
 
-管理端返回后重新请求 `/iam_admin_api/curr_user`，用接口响应更新登录状态。前端不需要把 Token 写入 `localStorage`，也不应通过 URL 传递 Token。
+管理端返回后先检查后台访问权限，通过后再请求 `/iam_admin_api/curr_user` 更新用户信息。浏览器通过 HttpOnly Cookie 发送令牌。
+
+## 登录后检查后台权限
+
+登录成功后，前端在显示后台页面之前请求相应服务的权限检查接口。直接打开后台页面时也执行检查。请求使用同源相对路径，浏览器会自动携带 Cookie。
+
+| 前端 | 权限检查接口 | 模块权限编码 |
+| --- | --- | --- |
+| IAM 管理端 | `GET /iam_api/client/mod_per_check` | `IAM_ADMIN` |
+| 机器人管理端（`wyndme-web/admin-ui`） | `GET /robot_api_v2/client/mod_per_check` | `REBOT_Admin` |
+
+后端在进入 Controller 方法前，通过 `@PermissionCheck` 检查当前请求 JWT 中的模块权限。注解中的编码须和服务注册的权限配置一致。前端根据响应决定是否显示后台，业务接口仍由后端执行权限校验。
+
+- 检查返回成功且结果为 `true` 时，显示后台页面。
+- 收到 HTTP 401 时，引导用户登录。
+- 收到 HTTP 403 或检查结果为 `false` 时，展示无权限提示，并提供「退出并切换账号」。
+- 请求失败或服务不可用时，保持后台页面关闭并提示重试。
+
+### 无权限时退出并切换账号
+
+IAM 管理端先调用 `GET /iam_api/user_login/logout`，成功后重新发起 OIDC 登录。机器人管理端先调用 `GET /robot_api_v2/client/logout` 清除应用的令牌 Cookie，再调用 `GET /iam_api/user_login/logout` 销毁 IAM 的登录会话。两次登出都成功后，OIDC 模式重新发起登录，弹窗模式返回登录入口。
+
+如果只清除机器人应用的 Cookie，IAM 授权接口仍可能用原账号的登录会话直接签发授权码，导致再次进入无权限页面。任一步登出失败时，前端会提示重试。
 
 ## 线上 Nginx
 
@@ -126,6 +148,7 @@ const iamProxy = {
 const proxy = {
   '^/iam_api(?=/|\\?|$)': iamProxy,
   '^/iam_login(?=/|\\?|$)': iamProxy,
+  '^/pages/kuiniu_login(?=/|\\?|$)': iamProxy,
   '^/iam_admin_api(?=/|\\?|$)': {
     ...iamProxy,
     rewrite: (path: string) => path.replace(/^\/iam_admin_api/, '/iam_api'),
@@ -134,6 +157,8 @@ const proxy = {
 ```
 
 代理会把匹配线上目标主机的重定向改回开发服务，并移除上游 Cookie 的 `Domain` 属性。漏配 `/iam_api` 时，Vite 可能把登录入口当成 SPA 路径并返回首页，造成循环跳转；漏掉 `/iam_admin_api` 的路径重写时，当前用户接口可能返回 404，无法触发 401 登录提示。使用这套配置时，本地管理端的 API 操作也会作用于线上数据。
+
+登录页地址改为 `../../pages/kuiniu_login/` 时，浏览器会访问同源的 `/pages/kuiniu_login/`。Vite 代理需要覆盖新路径，线上站点也需要在该路径提供登录页和静态资源。
 
 ## 协议边界
 

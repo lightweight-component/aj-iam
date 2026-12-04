@@ -9,7 +9,7 @@ import org.springframework.web.servlet.view.RedirectView;
 
 public interface IClientUserController {
     @GetMapping("/to_login")
-    RedirectView loginPageUrl(@RequestParam(required = false) String callback_url, @RequestParam(required = false) String web_url);
+    RedirectView loginPageUrl(@RequestParam(required = false) String web_url);
 
     @GetMapping("/callback")
     ModelAndView callbackToken(@RequestParam String code, @RequestParam String state, @RequestParam(required = false) String web_url, HttpServletResponse resp);
@@ -22,4 +22,25 @@ public interface IClientUserController {
      */
     @RequestMapping("/logout")
     boolean logout(HttpServletResponse resp);
+
+    /**
+     * 模块权限的检查，用于前端请求的检查
+     *
+     * @return 是否合法
+     */
+    @GetMapping("/mod_per_check")
+//    @PermissionCheck(modulePermissionCode = "IAM_ADMIN")
+    default boolean modulePermissionCheck() {
+//        Object obj = req.getAttribute(UserConstants.JWT_IN_REQUEST);
+//
+//        if (obj == null)
+//            throw new SecurityException("不存在 JWT 数据，非法鉴权");
+//
+//        Payload payload = (Payload) obj;
+//        Map<String, Long> mrp = payload.getMrp();
+//
+//        if (ObjectHelper.isEmpty(mrp))
+//            return true; // if not exist, let it go
+        return false;
+    }
 }

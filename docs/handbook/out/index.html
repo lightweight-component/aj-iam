@@ -1,0 +1,201 @@
+<h1>Token 版本号，与 Token Deny List（黑名单）有区别吗?</h1>
+<p>是的，<strong>Token 版本号（Token Version / User Version）</strong> 和 <strong>Token Deny List（黑名单）</strong> 虽然都能实现 JWT 的“登出即失效”，但它们在
+<strong>设计思路、实现机制、性能特征和适用场景</strong> 上有明显区别。</p>
+<hr>
+<h2>✅ 一、核心区别概览</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Token 版本号（User Version）</th>
+<th>Token 黑名单（Deny List）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>本质</strong></td>
+<td>用户状态版本</td>
+<td>已吊销 Token 列表</td>
+</tr>
+<tr>
+<td><strong>存储内容</strong></td>
+<td>每个用户的 <code>token_version</code>（整数）</td>
+<td>已登出的 Token <code>jti</code> 或完整 token</td>
+</tr>
+<tr>
+<td><strong>查询方式</strong></td>
+<td>验证 JWT 时查用户表或缓存中的版本号</td>
+<td>验证 JWT 时查 Redis 是否存在该 <code>jti</code></td>
+</tr>
+<tr>
+<td><strong>数据量</strong></td>
+<td>小（用户数级）</td>
+<td>中等（登出次数级）</td>
+</tr>
+<tr>
+<td><strong>内存占用</strong></td>
+<td>低</td>
+<td>较高（需存储每个登出 Token）</td>
+</tr>
+<tr>
+<td><strong>是否需清理</strong></td>
+<td>不需要</td>
+<td>需要（过期 Token 自动清除）</td>
+</tr>
+<tr>
+<td><strong>适合场景</strong></td>
+<td>“一次登出，所有设备下线”</td>
+<td>精确吊销某个 Token</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>✅ 二、详细对比</h2>
+<h3>1. <strong>设计思想不同</strong></h3>
+<ul>
+<li>
+<p><strong>Token 版本号</strong>：</p>
+<ul>
+<li>思路：<strong>“我不是在查这个 Token 有没有被吊销，而是在看它是否过期于当前用户状态”</strong></li>
+<li>类比：像“密码修改后，所有旧会话失效”</li>
+<li>实现：用户登录时版本号 +1，所有旧 Token 自动失效</li>
+</ul>
+</li>
+<li>
+<p><strong>黑名单（Deny List）</strong>：</p>
+<ul>
+<li>思路：<strong>“这个 Token 被明确标记为已登出，不能再用”</strong></li>
+<li>类比：像“信用卡挂失”</li>
+<li>实现：登出时将 <code>jti</code> 加入 Redis，后续请求若命中则拒绝</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3>2. <strong>实现方式对比</strong></h3>
+<h4>✅ Token 版本号 示例</h4>
+<pre><code class="language-java">// JWT 中包含
+{
+  &quot;sub&quot;: &quot;user123&quot;,
+  &quot;token_version&quot;: 3
+}
+
+// 数据库用户表
+user123.token_version = 4  // 登出后 +1
+</code></pre>
+<p>验证逻辑：</p>
+<pre><code class="language-java">if (jwt.getTokenVersion() &lt; user.getTokenVersion()) {
+    throw new TokenRevokedException(&quot;Token 已失效&quot;);
+}
+</code></pre>
+<h4>✅ 黑名单 示例</h4>
+<pre><code class="language-java">// 登出时
+redis.set(&quot;jwt:blacklist:&quot; + jti, &quot;revoked&quot;, token.getExpiresAt() - now);
+
+// 验证时
+if (redis.exists(&quot;jwt:blacklist:&quot; + jti)) {
+    throw new TokenRevokedException(&quot;Token 在黑名单中&quot;);
+}
+</code></pre>
+<hr>
+<h3>3. <strong>功能特性对比</strong></h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>Token 版本号</th>
+<th>黑名单</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单设备登出</td>
+<td>❌ 不支持（会踢掉所有设备）</td>
+<td>✅ 支持（可只吊销某个 <code>jti</code>）</td>
+</tr>
+<tr>
+<td>所有设备登出</td>
+<td>✅ 天然支持（版本+1）</td>
+<td>❌ 需批量吊销或配合其他机制</td>
+</tr>
+<tr>
+<td>存储开销</td>
+<td>极低（1 个字段/用户）</td>
+<td>中等（1 条记录/登出事件）</td>
+</tr>
+<tr>
+<td>查询性能</td>
+<td>快（查用户缓存）</td>
+<td>快（Redis 查询）</td>
+</tr>
+<tr>
+<td>清理机制</td>
+<td>无需清理</td>
+<td>需 TTL 自动过期</td>
+</tr>
+<tr>
+<td>实现复杂度</td>
+<td>中等（需维护版本）</td>
+<td>简单（登出时加，验证时查）</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h3>4. <strong>典型应用场景</strong></h3>
+<h4>✅ Token 版本号 适合：</h4>
+<ul>
+<li>要求“<strong>一次登出，所有设备下线</strong>”的系统（如银行、企业后台）</li>
+<li>希望减少存储开销</li>
+<li>不需要“选择性吊销某个 Token”</li>
+</ul>
+<blockquote>
+<p>🌰 例：你在手机上登出，平板和电脑也自动被踢下线。</p>
+</blockquote>
+<h4>✅ 黑名单 适合：</h4>
+<ul>
+<li>需要“<strong>选择性吊销</strong>”某个 Token（如某台设备登出，其他仍在线）</li>
+<li>高安全场景（如检测到异常登录后吊销）</li>
+<li>与 Refresh Token 配合使用</li>
+</ul>
+<blockquote>
+<p>🌰 例：你在 A 设备登出，B 设备仍可继续使用。</p>
+</blockquote>
+<hr>
+<h2>✅ 三、可以结合使用吗？</h2>
+<p>✅ <strong>当然可以！而且是推荐做法。</strong></p>
+<pre><code class="language-text">JWT (短期) + Refresh Token + Token 版本号 + 黑名单
+</code></pre>
+<ul>
+<li><code>token_version</code>：用于实现“全局登出”</li>
+<li><code>黑名单</code>：用于吊销特定 Token 或处理异常</li>
+<li>两者互补，安全性更高</li>
+</ul>
+<hr>
+<h2>✅ 总结</h2>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>回答</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>有区别吗？</strong></td>
+<td>✅ 有本质区别：一个是“状态同步”，一个是“吊销记录”</td>
+</tr>
+<tr>
+<td><strong>哪个更好？</strong></td>
+<td>视场景而定：</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>要“全端下线” → 用 <strong>版本号</strong></li>
+<li>要“精准吊销” → 用 <strong>黑名单</strong> |
+| <strong>能共存吗？</strong> | ✅ 可以，且推荐结合使用，安全性更高 |</li>
+</ul>
+<blockquote>
+<p>🔐 <strong>一句话总结</strong>：<br>
+<strong>Token 版本号是“推式失效”（用户状态驱动），黑名单是“拉式标记”（Token 粒度控制）</strong>。<br>
+它们不是替代关系，而是互补关系。</p>
+</blockquote>

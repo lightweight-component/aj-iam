@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8"/>
+        <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1"/>
+        <title>AJ-IAM /基本概念</title>
+        <meta name="description" content="AJ-IAM 用户认证系统 基本概念"/>
+        <meta name="keywords" content="用户, 认证, 会员系统, IAM, AJ-IAM, 基本概念"/>
+        <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@200..900&family=Noto+Serif:ital,wght@0,100..900;1,100..900&display=swap&family=Noto+Sans+SC:wght@100..900&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@100..900&family=Noto+Serif:ital,wght@0,100..900;1,100..900&display=swap" />
+        <link rel="stylesheet" href="https://framework.ajaxjs.com/static/new-ui/css/common.css" />
+         
+        <link rel="icon" type="image/x-icon" href="https://framework.ajaxjs.com/aj-logo/logo.ico"/>
+        <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/highlight.min.js"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/styles/github.min.css" />
+        <link rel="stylesheet" href="https://aj-util.ajaxjs.com/asset/main.css" />
+        <script src="https://aj-util.ajaxjs.com/asset/js/common.js"></script>
+        <script>
+            AJUtils.initTheme();
+            AJUtils.onReady(function () {
+                var button = document.querySelector('[data-document-language-toggle]');
+                var path = window.location.pathname;
+                button.setAttribute('data-language-target', path === '/index-cn/' ? '/' : path === '/form-designer/index-cn/' ? '/form-designer/' : path.replace(/-cn(?=\/?$)/, ''));
+                AJUtils.bindThemeToggle();
+                AJUtils.bindDocumentationLanguageToggle();
+            });
+
+            var _hmt = _hmt || [];
+            (function() {
+              var hm = document.createElement("script");
+              hm.src = "https://hm.baidu.com/hm.js?54c70624d18784ca7539c358f583133d";
+              var s = document.getElementsByTagName("script")[0];
+              s.parentNode.insertBefore(hm, s);
+            })();
+        </script>
+        <link rel="stylesheet" href="https://aj-util.ajaxjs.com/asset/static-search.css">
+        <link rel="stylesheet" href="/asset/search.css">
+        <script defer src="https://aj-util.ajaxjs.com/asset/js/static-search.js"></script>
+        <script defer src="/asset/search.js"></script>
+    </head>
+    <body>
+        <nav>
+            <div>
+                <div class="links">
+                    <a href="/">🏠 首页</a>
+                    | ⚙️ 源码:
+                    <a target="_blank" href="https://github.com/lightweight-component/aj-iam">Github</a>/<a target="_blank" href="https://gitcode.com/lightweight-component/aj-iam">Gitcode</a>
+                </div>
+                <h1><img src="https://framework.ajaxjs.com/aj-logo/logo.png" style="vertical-align: middle;height: 45px;margin-bottom: 6px;" /> AJ IAM</h1>
+                <h3>轻量级用户认证系统</h3>
+            </div>
+        </nav>
+        <div class="docs-layout">
+            <menu class="docs-navigation" aria-label="文档导航">
+                <div data-site-search data-language="zh"><noscript>启用 JavaScript 后可搜索文档。</noscript></div>
+                
+                <ul>
+                    <li class="selected">
+                        <a href="/">首页</a>
+                    </li>
+                </ul>
+                <h3>使用入门</h3>
+                <ul>
+                      <li>
+                           <a href="/handbook/login-register">用户注册、登录</a>
+                      </li>
+                      <li>
+                           <a href="/handbook/user-service">用户基本服务</a>
+                      </li>
+                      <li>
+                           <a href="/handbook/refresh-token">Refresh Token</a>
+                      </li>
+                      <li>
+                           <a href="/handbook/ropc-cn">资源所有者密码凭证</a>
+                      </li>
+                </ul>
+                <h3>部署</h3>
+                <ul>
+                      <li>
+                           <a href="/handbook/deploy-cn">部署方式</a>
+                      </li>
+                      <li>
+                           <a href="/handbook/dev-cn">开发环境部署</a>
+                      </li>
+                </ul>
+               <h3>架构规划</h3>
+                <ul>
+                    <li>
+                        <a href="/developer/user-cn">用户系统</a>
+                    </li>
+                    <li>
+                        <a href="/developer/model-cn">用户权限模型</a>
+                    </li>
+                </ul>
+                <h3>其他</h3>
+                <ul>
+                    <li><a href="/misc/contact-cn">联系方式</a></li>
+                </ul>
+            </menu>
+            <article class="aj-text chinese" data-search-document>
+                <h1 id="search-基本概念">基本概念</h1>
+<p>首先，我们有必要再次了解下认证和授权这两个基本概念：</p>
+<ul>
+<li>认证，Authentication，识别你是谁。即在网站上用来识别某个用户是否是注册过的合法用户。</li>
+<li>授权，Authorization，识别你能做什么。即在网站上用来识别某个用户是否有某方面的权限。</li>
+</ul>
+
+            </article>
+        </div>
+        <footer>
+             AJ-IAM，开源框架 <a href="https://framework.ajaxjs.com" target="_blank">AJ-Framework</a> 的一部分。联系方式：
+             frank@ajaxjs.com，<a href="https://blog.csdn.net/zhangxin09" target="_blank">作者博客</a>
+             <br />
+             <br />
+             Copyright © 2025 Frank Cheung. All rights reserved.
+         </footer>
+    </body>
+</html>
