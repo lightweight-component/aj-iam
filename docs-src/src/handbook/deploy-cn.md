@@ -22,6 +22,23 @@ Git checkout 源码后默认是没有任何有效的配置文件，——除了�
 
 把`application.yaml`复制并改名`application.yml`到具体的`dev`、`prod`、`test`目录中，然后修改你具体的配置。
 
+编译和运行依赖的组件：JDK 17 + MySQL 8。
+
+- 进入 IAM-server模块
+- 分别把`src/main/resources/init.sql`和`src/main/resources/data.sql`导入到 MySQL 中
+- 修改`src/main/resources/application.properties`中的数据库配置（spring.datasource.url, spring.datasource.username, spring.datasource.password）为正确值
+- 执行如下命令打包
+
+```bash
+mvn clean package -DskipTests=true
+```
+
+- 运行命令启动服务
+
+```bash
+java -jar pauth-server.jar
+```
+
 ## 一键部署
 
 如果你采用原始的 JAR 发布机制（而非 Jenkins/Docker/K8S），那么可以使用我们准备的“一键部署”。
@@ -68,7 +85,7 @@ server {
         alias D:/sp42/dev/nginx-1.29.0/login/;
         autoindex on;  # 可选，显示目录列表
     }
-    
+
     location /iam/ { # IAM 管理页面
         ssi on;
         alias D:/sp42/code/ajaxjs/aj-iam/aj-iam-admin/;  # 注意路径斜杠
@@ -108,16 +125,16 @@ devServer: {
         },
         '/api': {
             target: 'http://local.ajaxjs.com/dataservice_api', // 后端服务的实际地址
-            changeOrigin: true,                     
+            changeOrigin: true,
             pathRewrite: {
-                '^/api': ''                            
+                '^/api': ''
             }
         },
         '/iam_api': {
             target: 'http://local.ajaxjs.com/iam_api', // IAM 后端服务的实际地址
-            changeOrigin: true,                     
+            changeOrigin: true,
             pathRewrite: {
-                '^/iam_api': ''                             
+                '^/iam_api': ''
             }
         }
     }
