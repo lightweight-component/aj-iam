@@ -13,7 +13,6 @@ popd
 
 pushd "%~dp0.." || exit /b 1
 call npm install --no-save --package-lock=false --legacy-peer-deps --no-audit --no-fund "%archive%" || goto :failed
-call npm run postinstall || goto :failed
 call npm run build || goto :failed
 popd
 echo Configurable widget %widgetVersion% synchronized.

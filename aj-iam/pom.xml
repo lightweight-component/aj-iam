@@ -19,6 +19,15 @@
         <project.mainClass>com.ajaxjs.iam.server.IamServerApp</project.mainClass>
     </properties>
 
+    <profiles>
+        <profile>
+            <id>ajaxjs</id>
+            <properties>
+                <spring.profiles.active>ajaxjs</spring.profiles.active>
+            </properties>
+        </profile>
+    </profiles>
+
     <build>
         <plugins>
             <!--一键部署到服务器 SSH-->

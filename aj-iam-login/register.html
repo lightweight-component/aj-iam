@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>活映用户注册</title>
+    <link rel="icon" type="image/x-icon" href="./favicon.ico" />
+    <link rel="stylesheet" href="./common.css" />
+    <style>
+        body {
+            box-sizing: border-box;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 16px;
+        }
+
+        #register-form {
+            width: 100%;
+            max-width: 390px;
+        }
+
+        fieldset.fieldset-box {
+            min-width: 0;
+            margin: 0;
+            padding: 24px 16px;
+        }
+
+        .register-fields {
+            display: grid;
+            gap: 16px;
+            max-width: 270px;
+            margin: 0 auto;
+            text-align: center;
+        }
+
+        .register-fields .text-input-1,
+        .register-fields .button-1 {
+            box-sizing: border-box;
+            width: 100%;
+        }
+
+        .register-fields .text-input-1 {
+            height: 32px;
+        }
+
+        .captcha-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .captcha-row .text-input-1 {
+            flex: 1;
+            min-width: 0;
+        }
+
+        #refresh-captcha {
+            box-sizing: border-box;
+            width: 72px;
+            height: 32px;
+            padding: 0;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        #captcha-image {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .register-fields button:disabled {
+            opacity: .65;
+            cursor: default;
+        }
+
+        .register-fields .button-1:focus-visible {
+            outline: 2px solid #005fcc;
+            outline-offset: 2px;
+        }
+    </style>
+</head>
+<body>
+    <form id="register-form" method="post">
+        <fieldset class="fieldset-box">
+            <legend>活映用户注册</legend>
+            <div class="register-fields">
+                <input class="text-input-1" type="text" name="loginId" placeholder="用户名" aria-label="用户名" autocomplete="username" required />
+                <input class="text-input-1" type="password" name="password" placeholder="密码" aria-label="密码" autocomplete="new-password" required />
+                <input class="text-input-1" type="password" name="confirmPassword" placeholder="确认密码" aria-label="确认密码" autocomplete="new-password" required />
+                <div class="captcha-row">
+                    <input class="text-input-1" type="text" name="captcha_code" placeholder="图片验证码" aria-label="图片验证码" autocomplete="off" required />
+                    <button type="button" id="refresh-captcha" aria-label="刷新图片验证码">
+                        <img id="captcha-image" alt="点击刷新" />
+                    </button>
+                </div>
+                <button class="button-1" type="submit" disabled>注册</button>
+                <p id="register-message" role="status"></p>
+                <a href="./index.html">已有账号？返回登录</a>
+            </div>
+        </fieldset>
+    </form>
+
+    <script>
+        const form = document.querySelector('#register-form');
+        const captchaInput = form.elements.namedItem('captcha_code');
+        const registerButton = form.querySelector('[type=submit]');
+        const refreshButton = document.querySelector('#refresh-captcha');
+        const captchaImage = document.querySelector('#captcha-image');
+        const message = document.querySelector('#register-message');
+        let captchaUuid;
+
+        function refreshCaptcha() {
+            captchaUuid = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+            captchaImage.src = '/iam_api/captcha?uuid=' + captchaUuid;
+            captchaInput.value = '';
+        }
+
+        function getSuccessRedirect() {
+            const redirect = new URLSearchParams(location.search).get('redirect');
+            if (!redirect?.trim())
+                return null;
+
+            try {
+                const target = new URL(redirect, location.href);
+                // 只允许同源网页，避免开放重定向。
+                return (target.protocol === 'http:' || target.protocol === 'https:')
+                    && target.origin === location.origin ? target : null;
+            } catch {
+                return null;
+            }
+        }
+
+        refreshButton.addEventListener('click', refreshCaptcha);
+        refreshCaptcha();
+        registerButton.disabled = false;
+
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (registerButton.disabled)
+                return;
+
+            const loginId = form.elements.namedItem('loginId').value.trim();
+            const password = form.elements.namedItem('password').value;
+            const confirmPassword = form.elements.namedItem('confirmPassword');
+            const captchaCode = captchaInput.value.trim();
+
+            if (!loginId || !password.trim() || !confirmPassword.value.trim() || !captchaCode) {
+                message.textContent = '请输入用户名、密码、确认密码和图片验证码。';
+                return;
+            }
+
+            if (password !== confirmPassword.value) {
+                message.textContent = '两次输入的密码不一致。';
+                confirmPassword.focus();
+                return;
+            }
+
+            registerButton.disabled = true;
+            refreshButton.disabled = true;
+            message.textContent = '';
+            let success = false;
+
+            try {
+                // 验证码拦截器读取请求参数，注册控制器读取 JSON 请求体。
+                const captchaParams = new URLSearchParams({ uuid: captchaUuid, captcha_code: captchaCode });
+                const response = await fetch('/iam_api/user/register/web?' + captchaParams, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ loginId, password })
+                });
+                const result = await response.json().catch(() => null);
+                success = response.ok && (result === true || result?.data === true);
+
+                if (success) {
+                    form.reset();
+                    const redirect = getSuccessRedirect();
+                    if (redirect)
+                        location.replace(redirect.href);
+                    else
+                        message.textContent = '注册成功，请返回登录。';
+                } else {
+                    message.textContent = result?.message || (response.ok ? '注册失败，请重试。' : `注册请求失败（HTTP ${response.status}）。`);
+                }
+            } catch {
+                message.textContent = '无法连接注册服务，请稍后重试。';
+            } finally {
+                if (!success) {
+                    refreshCaptcha();
+                    registerButton.disabled = false;
+                    refreshButton.disabled = false;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

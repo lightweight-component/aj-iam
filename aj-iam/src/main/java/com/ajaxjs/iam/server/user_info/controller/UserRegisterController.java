@@ -26,16 +26,16 @@ public interface UserRegisterController {
     @BizAction("用户注册")
     boolean registerWeb(@RequestBody Map<String, Object> params);
 
-    /**
-     * 用户注册（通过客户端认证）
-     *
-     * @param params 用户参数
-     * @return 是否成功
-     */
-    @PostMapping
-    @ClientAuthentication
-    @BizAction("用户注册")
-    boolean register(@RequestBody Map<String, Object> params);
+/**
+ * 用户注册（通过客户端认证）
+ *
+ * @param params 用户参数
+ * @return 是否成功
+ */
+@PostMapping
+@ClientAuthentication
+@BizAction("用户注册")
+boolean register(@RequestBody Map<String, Object> params);
 
     /**
      * 检查用户某个值是否已经存在一样的值

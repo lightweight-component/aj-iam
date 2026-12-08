@@ -30,48 +30,33 @@ import org.springframework.util.StringUtils;
 import java.util.*;
 import java.util.function.Function;
 
+/**
+ * User register service
+ */
 @Service
 @Slf4j
 public class UserRegisterService implements UserRegisterController {
     @Override
     @EnableTransaction
     public boolean registerWeb(Map<String, Object> params) {
-        return _register(params);
+        return register(params);
     }
 
     @Override
     @EnableTransaction
     public boolean register(Map<String, Object> params) {
-        return _register(params);
-    }
-
-
-    @Override
-    public boolean checkRepeat(String field, String value) {
-        return isRepeat(field, value, TenantService.getTenantId());
-    }
-
-    @Autowired
-    @Qualifier("passwordEncode")
-    Function<String, String> passwordEncode;
-
-    @Value("${auth.user.CheckStrength:true}")
-    boolean isCheckPasswordStrength;
-
-    public boolean _register(Map<String, Object> params) {
-        // 所有字符串 trim 一下
-        for (String key : params.keySet()) {
+        for (String key : params.keySet()) {// 所有字符串 trim 一下
             Object obj = params.get(key);
 
             if (obj instanceof String)
                 params.put(key, obj.toString().trim());
         }
 
-        // 校验
-        if (isNull(params, "password"))
+        if (isNull(params, "password")) // 校验
             throw new IllegalArgumentException("注册密码不能为空");
 
         boolean hasNoUsername = isNull(params, "loginId"), hasNoEmail = isNull(params, "email"), hasNoPhone = isNull(params, "phone");
+
         if (hasNoUsername && hasNoEmail && hasNoPhone)
             throw new IllegalArgumentException("没有用户标识， loginId/email/phone 至少填一种");
 
@@ -149,6 +134,19 @@ public class UserRegisterService implements UserRegisterController {
         return new Action(auth, "user_account").create().execute(true, Long.class).isOk();
     }
 
+
+    @Override
+    public boolean checkRepeat(String field, String value) {
+        return isRepeat(field, value, TenantService.getTenantId());
+    }
+
+    @Autowired
+    @Qualifier("passwordEncode")
+    Function<String, String> passwordEncode;
+
+    @Value("${auth.user.CheckStrength:true}")
+    boolean isCheckPasswordStrength;
+
     private static final String TENANT_NAME = "tenantName";
 
     private static final String TENANT_CODE = "tenantCode";
@@ -167,8 +165,7 @@ public class UserRegisterService implements UserRegisterController {
             Tenant tenant = new Action("SELECT * FROM tenant WHERE code = ? AND stat = 0").query(tenantCode).one(Tenant.class);
 
             if (tenant == null) {
-                // create if not exists
-                tenant = new Tenant();
+                tenant = new Tenant();// create if not exists
                 tenant.setName(params.get(TENANT_NAME).toString());
                 tenant.setCode(tenantCode);
                 tenant.setDefaultRoleId(45);
@@ -211,6 +208,13 @@ public class UserRegisterService implements UserRegisterController {
         }
     }
 
+    /**
+     * Check that value if it's null in the Map data.
+     *
+     * @param params The map data
+     * @param key    The key
+     * @return true = null
+     */
     private static boolean isNull(Map<String, Object> params, String key) {
         return !params.containsKey(key) || !StringUtils.hasText(params.get(key).toString());
     }
