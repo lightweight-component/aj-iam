@@ -8,7 +8,7 @@ import com.ajaxjs.iam.server.model.UserFunction;
 import com.ajaxjs.iam.server.service.ClientCredential;
 import com.ajaxjs.iam.server.service.TenantService;
 import com.ajaxjs.iam.server.service.token.JwtTokenService;
-import com.ajaxjs.iam.server.user_info.resetpsw.UserRegisterService;
+import com.ajaxjs.iam.server.user_info.UserRegisterService;
 import com.ajaxjs.sqlman.Action;
 import com.ajaxjs.util.ObjectHelper;
 import lombok.RequiredArgsConstructor;

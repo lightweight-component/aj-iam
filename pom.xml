@@ -11,5 +11,7 @@
         <module>aj-iam-client</module>
         <module>aj-iam</module>
         <module>aj-oauth</module>
+        <module>aj-iam2/aj-iam-server</module>
+        <module>aj-iam2/aj-iam-client</module>
     </modules>
 </project>

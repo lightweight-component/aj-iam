@@ -71,9 +71,10 @@ boolean registerWeb(@RequestBody Map<String, Object> params);
 |--------------|--------|:--------------------------------|
 | loginId      | string | 用户账号                            |
 | password     | string | 用户密码                            |
-| captcha_code | string | 图片验证码                           |
+| uuid         | string | URL 查询参数，使用获取验证码图片时传入的同一个 `uuid` |
+| captcha_code | string | URL 查询参数，填写图片验证码，与 `uuid` 一起提交 |
 | redirect     | string | `QueryString` 参数，用于注册成功的 URL 跳转 |
-| tenantId     | string | 租户 id，一般在 IAM 的 Nginx 转发头里面注入即可 |
+| auth-tenant-id | string | 由 Nginx 反向代理设置的租户 ID 请求头，示例值为 `8` |
 
 图片验证码是必须的，否则将面临机器人注册的”灌水“，后果将不堪设想。当然当前验证码可能比较简单，后续可以加强修补。
 
@@ -90,7 +91,7 @@ redirect 一般也是必填的，用于注册成功的 URL 跳转，不然页面
  * 检查用户某个值是否已经存在一样的值
  * 用于前端校验调用
  *
- * @param field 字段名，当前只能是 username/email/phone 中的任意一种
+ * @param field 字段名，当前只能是 login_id/email/phone 中的任意一种
  * @param value 字段值，要校验的值
  * @return true=存在
  */
@@ -101,7 +102,7 @@ boolean checkRepeat(@RequestParam String field, @RequestParam String value);
 ```
 ### App 的用户注册
 
-App 注册大致与 Web 的相同，不同的地方在于不再要求图片验证码而是 OAuth 的客户端认证，见接口定义：
+App 注册接口为 `POST /iam_api/user/register`，使用 OAuth 客户端认证，无需提交图片验证码。
 
 ```java
 /**

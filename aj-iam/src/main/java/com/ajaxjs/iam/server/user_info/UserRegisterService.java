@@ -1,4 +1,4 @@
-package com.ajaxjs.iam.server.user_info.resetpsw;
+package com.ajaxjs.iam.server.user_info;
 
 import com.ajaxjs.framework.database.EnableTransaction;
 import com.ajaxjs.iam.UserConstants;
@@ -52,10 +52,11 @@ public class UserRegisterService implements UserRegisterController {
                 params.put(key, obj.toString().trim());
         }
 
-        if (isNull(params, "password")) // 校验
+        if (isMissingText(params, "password")) // 校验
             throw new IllegalArgumentException("注册密码不能为空");
 
-        boolean hasNoUsername = isNull(params, "loginId"), hasNoEmail = isNull(params, "email"), hasNoPhone = isNull(params, "phone");
+        boolean hasNoUsername = isMissingText(params, "loginId"),
+                hasNoEmail = isMissingText(params, "email"), hasNoPhone = isMissingText(params, "phone");
 
         if (hasNoUsername && hasNoEmail && hasNoPhone)
             throw new IllegalArgumentException("没有用户标识， loginId/email/phone 至少填一种");
@@ -102,7 +103,7 @@ public class UserRegisterService implements UserRegisterController {
                 throw new UnsupportedOperationException("密码强度太低");
         }
 
-        if (!params.containsKey("loginId"))
+        if (hasNoUsername)
             params.put("loginId", createDefaultUserLoginId());
 
         params.put("uid", SnowflakeId.get());
@@ -131,7 +132,10 @@ public class UserRegisterService implements UserRegisterController {
         auth.setType(UserAccountType.PASSWORD);
         auth.setRegisterIp(IpList.getClientIp(Objects.requireNonNull(DiContextUtil.getRequest())));
 
-        return new Action(auth, "user_account").create().execute(true, Long.class).isOk();
+        if (!new Action(auth, "user_account").create().execute(true, Long.class).isOk())
+            throw new IllegalStateException("创建密码凭据失败");
+
+        return true;
     }
 
 
@@ -215,8 +219,16 @@ public class UserRegisterService implements UserRegisterController {
      * @param key    The key
      * @return true = null
      */
-    private static boolean isNull(Map<String, Object> params, String key) {
-        return !params.containsKey(key) || !StringUtils.hasText(params.get(key).toString());
+    private static boolean isMissingText(Map<String, Object> params, String key) {
+        Object value = params.get(key);
+
+        if (value == null)
+            return true;
+
+        if (!(value instanceof String text))
+            throw new IllegalArgumentException(key + " 必须是字符串");
+
+        return !StringUtils.hasText(text);
     }
 
     /**
@@ -234,6 +246,8 @@ public class UserRegisterService implements UserRegisterController {
             log.warn("保存用户角色失败！");
     }
 
+    private static final Set<String> REPEAT_CHECK_COLUMNS = Set.of("login_id", "email", "phone");
+
     /**
      * 检查某个值是否已经存在一样的值
      *
@@ -242,8 +256,15 @@ public class UserRegisterService implements UserRegisterController {
      * @return true=值重复
      */
     public static boolean isRepeat(String field, String value, int tenantId) {
+        if (ObjectHelper.isEmptyText(field) || ObjectHelper.isEmptyText(value))
+            throw new IllegalArgumentException("非法 field/value 参数");
+
+        String column = field.trim();
+        if (!REPEAT_CHECK_COLUMNS.contains(column))
+            throw new IllegalArgumentException("不支持的查重字段");
+
         String sql = "SELECT id FROM user WHERE stat != 1 AND %s = ? AND tenant_id = ? LIMIT 1";
-        sql = String.format(sql, field.trim());
+        sql = String.format(sql, column);
 
         return new Action(sql).query(value.trim(), tenantId).oneValue(Long.class) != null; // 有这个数据表示重复
     }

@@ -41,7 +41,7 @@ boolean register(@RequestBody Map<String, Object> params);
      * 检查用户某个值是否已经存在一样的值
      * 用于前端校验调用
      *
-     * @param field 字段名，当前只能是 username/email/phone 中的任意一种
+     * @param field 字段名，只允许 login_id、email 或 phone
      * @param value 字段值，要校验的值
      * @return true=存在
      */
