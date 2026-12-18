@@ -1,72 +1,42 @@
-# Admin UI for AJ-IAM
+# @ajax-js/iam-ui
 
+适用于 Vue 3 和 View UI Plus 的用户角色、角色管理和权限管理组件。
 
+## 组件库
 
-```shell
-npm run dev
-npm run build
+运行 `npm run build:lib` 生成 `target/npm`。网站仍用 `npm run dev` 和 `npm run build`，网站产物位于 `dist`。
+运行 `npm pack` 会自动重建组件库。在 Vue 3 项目中用 `npm install <生成的 .tgz 路径>` 安装本地包。
+
+宿主应用需在挂载之前执行 `app.use(ViewUIPlus)`，并在入口加载样式。
+
+```ts
+import ViewUIPlus from 'view-ui-plus';
+import 'view-ui-plus/dist/styles/viewuiplus.css';
+import '@ajax-js/iam-ui/style.css';
 ```
 
-## 可配置列表与表单
+```vue
+<script setup lang="ts">
+import { UserRole } from '@ajax-js/iam-ui';
+</script>
 
-`@ajax-js/configurable-widget@1.0.1` 提供 `ListMgr`、`FormMgr`、`ListLoader`、`FormLoader`、`ListInfo` 和 `FormInfo`。
-管理页使用 `window.__AJ_DATASERVICE_CONFIG__.adminApiRoot`，加载器使用 `window.config.dsApiRoot`；本项目在 `index.html` 中将两者指向同一个 API 根路径。
-`/list-info` 和 `/system/form-info`（别名 `/form-info`）使用新包的配置编辑页。
-个人中心、请求和日期格式化均由 IAM 前端本地代码提供，无需安装 `@ajaxjs/ui` 或 `@ajaxjs/util`。
+<template>
+  <UserRole api-root="/iam_admin_api" />
+</template>
+```
 
-线上管理端部署在 `https://wyndme.cn/admin/`，并与 `/iam_api/`、`/iam_login/` 同源。
-管理端从 `/iam_api/client/to_login` 发起授权，IAM 后端通过
-`/iam_api/client/callback` 接收回调并调用 `/iam_api/user_login/token` 兑换令牌。后端配置
-`auth.clientId=lKi9p9FyicBd6eA`，并通过服务端配置提供对应的 `auth.clientSecret`。
-本地 Vite 将 `/iam_api/`、`/iam_admin_api/` 和 `/iam_login/` 转发到线上站点。
-在 `http://localhost:5173/` 登录后返回本地首页；开发环境的 API 操作也会作用于线上数据。
+组件挂载时读取接口前缀，依次使用 apiRoot、window.config?.iamApi、/iam_admin_api。
+请求携带 Cookie，宿主需提供可访问的 IAM 接口和有效登录会话。
 
-## config in Nginx
+同一入口还可导入 `RoleTreeTable`（角色管理）和 `PermissionList`（权限管理），均支持可选的 `api-root`。这两个页面在接口返回 401 时沿用 IAM 的登录提示和跳转逻辑。
 
+```vue
+<script setup lang="ts">
+import { RoleTreeTable, PermissionList } from '@ajax-js/iam-ui';
+</script>
 
-```nginx
-server {
-    listen       80;
-    server_name  local.iam.com;
-
-
-    location / { # 前端 UI
-        proxy_pass http://localhost:5173/; # 代理到后端 API
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        # --- 以下配置是为了解决 WebSocket 代理问题 ---
-        # 必须设置，否则 WebSocket 无法升级
-        # proxy_cookie_domain localhost local.robot.com;
-        proxy_http_version 1.1;
-        # 传递 Upgrade 和 Connection 头，这是 WebSocket 握手的关键
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-    }   
-    
-    location /iam_admin_api/ {
-        proxy_pass http://localhost:8082/iam_api/; # 代理到后端 API
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header admin-protection on; # 添加 admin 权限
-    }
-}
-
-
-location /admin/ {
-    alias /home/static-html/aj-iam-admin/;
-    index index.html;
-}
-
-location /iam_admin_api/ {
-    proxy_pass http://localhost:8082/iam_api/; # 代理到后端 API
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_set_header admin-protection on; # 添加 admin 权限
-}
+<template>
+  <RoleTreeTable api-root="/iam_admin_api" />
+  <PermissionList api-root="/iam_admin_api" />
+</template>
 ```

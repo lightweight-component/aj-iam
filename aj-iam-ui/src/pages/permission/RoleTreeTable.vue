@@ -106,8 +106,9 @@ function formatUpdateDate(value: RoleNode['updateDate']): string {
     return '';
 }
 
-async function request<T>(path: string, method = 'GET', data?: object): Promise<T> {
-    const response = await fetch(window.config.iamApi + path, {
+async function request<T>(apiRoot: string, path: string, method = 'GET', data?: object): Promise<T> {
+    const response = await fetch(apiRoot.replace(/\/$/, '') + path, {
+        credentials: 'include',
         method,
         ...(data ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}),
     });
@@ -125,6 +126,9 @@ async function request<T>(path: string, method = 'GET', data?: object): Promise<
 }
 
 export default defineComponent({
+    props: {
+        apiRoot: { type: String, default: () => window.config?.iamApi ?? '/iam_admin_api' },
+    },
     data() {
         return {
             ROOT_ROLE,
@@ -180,7 +184,7 @@ export default defineComponent({
         async loadRoles() {
             this.loading = true;
             try {
-                this.rows = toTableRows(await request<RoleNode[]>('/permission/role_tree'));
+                this.rows = toTableRows(await request<RoleNode[]>(this.apiRoot, '/permission/role_tree'));
             } catch (error) {
                 this.showError(error);
             } finally {
@@ -197,7 +201,7 @@ export default defineComponent({
             if (this.loadingEditor) return;
             this.loadingEditor = true;
             try {
-                const role = await request<Role & { parentId: number }>('/common_api/role/' + row.id);
+                const role = await request<Role & { parentId: number }>(this.apiRoot, '/common_api/role/' + row.id);
                 this.editingId = row.id;
                 this.form = {
                     parentId: role.parentId ?? row.parentId ?? ROOT_ROLE,
@@ -226,7 +230,7 @@ export default defineComponent({
 
             this.saving = true;
             try {
-                await request('/common_api/role', id === null ? 'POST' : 'PUT', data);
+                await request(this.apiRoot, '/common_api/role', id === null ? 'POST' : 'PUT', data);
                 this.showEditor = false;
                 this.$Message.success(id === null ? '创建成功' : '修改成功');
                 await this.loadRoles();
@@ -248,7 +252,7 @@ export default defineComponent({
             if (this.deleting) return;
             this.deleting = true;
             try {
-                await request('/permission/role/' + id, 'DELETE');
+                await request(this.apiRoot, '/permission/role/' + id, 'DELETE');
                 this.$Message.success('删除成功');
                 await this.loadRoles();
             } catch (error) {

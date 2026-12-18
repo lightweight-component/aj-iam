@@ -1,32 +1,74 @@
 {
-  "name": "aj-iam-admin",
-  "private": true,
+  "name": "@ajax-js/iam-ui",
+  "private": false,
   "version": "1.0.0",
+  "description": "Vue 3 components for managing roles, permissions and user role assignments in AJ-IAM with View UI Plus.",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lightweight-component/aj-iam.git",
+    "directory": "aj-iam-ui"
+  },
+  "homepage": "https://github.com/lightweight-component/aj-iam/tree/HEAD/aj-iam-ui#readme",
+  "bugs": {
+    "url": "https://github.com/lightweight-component/aj-iam/issues"
+  },
+  "keywords": [
+    "ajax-js",
+    "vue3",
+    "view-ui-plus",
+    "iam",
+    "rbac",
+    "role-management",
+    "permission-management"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": " vite build",
+    "build": "vite build",
     "preview": "vite preview",
-    "build:lib": "vite build"
-  },
-  "dependencies": {
-    "@ajax-js/configurable-widget": "1.0.1",
-    "codemirror": "^6.0.2",
-    "view-ui-plus": "^1.3.24",
-    "vue": "^3.5.41",
-    "vue-codemirror": "^6.1.1",
-    "vue-router": "^4.5.1",
-    "vuedraggable": "^4.1.0"
+    "build:lib": "vite build --config vite.lib.config.ts && vue-tsc -p tsconfig.lib.json",
+    "prepack": "npm run build:lib",
+    "sync:widget": "node scripts/sync-configurable-widget.mjs"
   },
   "devDependencies": {
+    "@ajax-js/configurable-widget": "1.0.2",
     "@types/node": "^24.13.3",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vue/test-utils": "^2.4.6",
     "@vue/tsconfig": "^0.7.0",
+    "codemirror": "^6.0.2",
     "less": "^4.4.1",
     "typescript": "~6.0.3",
+    "view-ui-plus": "^1.3.24",
     "vite": "^8.2.1",
     "vitest": "^4.1.10",
-    "vue-tsc": "^3.3.9"
+    "vue": "^3.5.41",
+    "vue-codemirror": "^6.1.1",
+    "vue-router": "^4.5.1",
+    "vue-tsc": "^3.3.9",
+    "vuedraggable": "^4.1.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./target/npm/types/index.d.ts",
+      "import": "./target/npm/index.js"
+    },
+    "./style.css": "./target/npm/style.css"
+  },
+  "files": [
+    "target/npm/index.js",
+    "target/npm/style.css",
+    "target/npm/types/index.d.ts",
+    "target/npm/types/pages",
+    "target/npm/types/types/iam.d.ts"
+  ],
+  "peerDependencies": {
+    "view-ui-plus": "^1.3.24",
+    "vue": "^3.5.41"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

@@ -17,14 +17,14 @@
         </Tree>
     </div>
 
-    <Modal v-model="isShisShowRoleEditForm" :title="'角色' + (!roleForm.isCreate ? ' #' + currentRole.id : '')"
-        @on-ok="saveRole">
-        <Form :model="currentRole" :label-width="100" style="margin-right: 10%;margin-left: 3%;">
-            <FormItem label="角色名称">
-                <Input v-model="currentRole.name" placeholder="Enter something..."></Input>
+    <Modal v-model="isShisShowRoleEditForm" :title="'角色' + (!roleForm.isCreate ? ' #' + currentRole.id : '')">
+        <Form v-if="isShisShowRoleEditForm" ref="roleEditForm" :model="currentRole" :rules="roleRules"
+            :label-width="100" style="margin-right: 10%;margin-left: 3%;">
+            <FormItem label="角色名称" prop="name">
+                <Input v-model="currentRole.name" placeholder="角色名称"></Input>
             </FormItem>
             <FormItem label="角色说明">
-                <Input type="textarea" :rows="4" v-model="currentRole.content" placeholder="Enter something..."></Input>
+                <Input type="textarea" :rows="4" v-model="currentRole.content" placeholder="角色说明"></Input>
             </FormItem>
             <FormItem v-if="!roleForm.isTop">
                 <Checkbox v-model="currentRole.isInheritedParent">继承父级权限</Checkbox>
@@ -38,6 +38,10 @@
                 <div>修改于 {{ formatRoleDate(currentRole.updateDate) }}</div>
             </FormItem>
         </Form>
+        <template #footer>
+            <Button @click="isShisShowRoleEditForm = false">取消</Button>
+            <Button type="primary" @click="saveRole">确定</Button>
+        </template>
     </Modal>
 </template>
 
@@ -58,6 +62,9 @@ export default {
             roleApi: `${window.config.iamApi}/common_api/role`,
             permissionApi: `${window.config.iamApi}/permission`,
             isShisShowRoleEditForm: false,
+            roleRules: {
+                name: [{ required: true, whitespace: true, message: '请输入角色名称', trigger: 'blur' }],
+            },
             contextData: {} as ContextData,
             roleTreeData: [] as ContextData[],
             // 当前角色
@@ -144,7 +151,11 @@ export default {
             });
         },
 
-        saveRole(): void {
+        async saveRole(): Promise<void> {
+            const form = this.$refs.roleEditForm as { validate(): Promise<boolean> };
+            if (!(await form.validate())) return;
+
+            this.isShisShowRoleEditForm = false;
             const data = copyWriteFields(this.currentRole);
             if (this.roleForm.isCreate) {
                 data.parentId = this.contextData.id;

@@ -63,6 +63,9 @@ import { computed, getCurrentInstance, onMounted, reactive, ref } from 'vue';
 import { XhrFetch } from '../../common/http';
 import { dateFormat } from '../../common/utils';
 
+const props = defineProps<{ apiRoot?: string }>();
+const apiRoot = (props.apiRoot ?? window.config?.iamApi ?? '/iam_admin_api').replace(/\/$/, '');
+
 interface UserRoleRow {
   id: number;
   loginId?: string;
@@ -182,7 +185,7 @@ async function showRoleAssignment(user: UserRoleRow): Promise<void> {
   roleTreeError.value = '';
   roleTreeLoading.value = true;
   try {
-    await XhrFetch.get(`${window.config.iamApi}/permission/role_tree`, (result) => {
+    await XhrFetch.get(`${apiRoot}/permission/role_tree`, (result) => {
       if (result.status && Array.isArray(result.data)) {
         roleTree.value = toRoleTree(result.data, assignedRoleIds, defaultRoleId);
       } else {
@@ -213,7 +216,7 @@ async function saveRoleAssignment(): Promise<void> {
   roleSaveError.value = '';
   try {
     const data = { userId, roleIds: checkedRoleIds.value };
-    await XhrFetch.post(`${window.config.iamApi}/admin/role_to_user`, data, (result) => {
+    await XhrFetch.post(`${apiRoot}/admin/role_to_user`, data, (result) => {
       const saved: unknown = result.data;
       if (!result.status || saved !== true) {
         roleSaveError.value = (!result.status && result.message) || '分配角色失败，请确认用户和角色仍然有效';
@@ -241,7 +244,7 @@ function applyFilters(): void {
 async function loadTenants(): Promise<void> {
   tenantsLoading.value = true;
   try {
-    await XhrFetch.get(`${window.config.iamApi}/common_api/tenant/list`, (result) => {
+    await XhrFetch.get(`${apiRoot}/common_api/tenant/list`, (result) => {
       const list = Array.isArray(result.data) ? result.data : result.data?.list;
       if (result.status && Array.isArray(list)) {
         tenants.value = list;
@@ -265,7 +268,7 @@ async function loadPage(page: number): Promise<void> {
     const params = new URLSearchParams(appliedFilters);
     params.set('pageNo', String(page));
     params.set('pageSize', String(pageSize));
-    const url = `${window.config.iamApi}/admin/user_role?${params}`;
+    const url = `${apiRoot}/admin/user_role?${params}`;
     await XhrFetch.get(url, (result) => {
       if (requestId !== latestRequest) return;
 

@@ -2,7 +2,8 @@ import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 
 const iamProxy = {
-  target: 'https://wyndme.cn',
+  // target: 'https://wyndme.cn',
+  target: 'http://127.0.0.1:8082',
   changeOrigin: true,
   autoRewrite: true,
   protocolRewrite: 'http',

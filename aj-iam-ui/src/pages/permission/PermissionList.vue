@@ -58,6 +58,7 @@
 </template>
 
 <script lang="ts">
+import type { PermissionEntry, ApiResponseResult } from '../../types/iam';
 import { h } from 'vue';
 import { copyWriteFields, dateFormat, promptLogin } from '../../common/utils';
 
@@ -70,12 +71,13 @@ const permissionStatuses: Record<number, { label: string; color: string }> = {
 
 export default {
     props: {
+        apiRoot: { type: String, default: () => window.config?.iamApi ?? '/iam_admin_api' },
         isPickup: { type: Boolean, default: false },
         onPickup: { type: Function, default() { } }
     },
     data() {
         return {
-            api: `${window['config'].iamApi}/common_api`,
+            api: `${this.apiRoot.replace(/\/$/, '')}/common_api`,
             isCreate: true,
             isShowEditWin: false,
             isSaving: false,
@@ -177,7 +179,6 @@ export default {
                 this.list.data = result.data.list ?? [];
             }
         },
-        pickup(index: number): void { },
         doSearch(): void {
             alert(9);
         },

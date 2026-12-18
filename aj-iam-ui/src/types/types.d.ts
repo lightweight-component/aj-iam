@@ -23,16 +23,7 @@ declare type TreeMap = {
 /**
  * 权限
  */
-declare type PermissionEntry = {
-    id: number;
-    name: string;
-    roleName?: string;
-    code?: string;
-    stat?: number;
-    content?: string;
-    createDate?: string;
-    updateDate?: string;
-};
+declare type PermissionEntry = import('./iam').PermissionEntry;
 
 declare type Role = {
     id: number;
