@@ -23,6 +23,9 @@
             <FormItem label="角色名称" prop="name">
                 <Input v-model="currentRole.name" placeholder="角色名称"></Input>
             </FormItem>
+            <FormItem label="角色编码" prop="code">
+                <Input v-model="currentRole.code" placeholder="角色编码，选填" />
+            </FormItem>
             <FormItem label="角色说明">
                 <Input type="textarea" :rows="4" v-model="currentRole.content" placeholder="角色说明"></Input>
             </FormItem>
@@ -106,7 +109,7 @@ export default {
                     return;
                 }
 
-                this.currentRole = role;
+                this.currentRole = { ...role, code: role.code ?? '' };
                 this.roleForm.isCreate = false;
                 this.roleForm.isTop = node.parentId == -1;
                 this.isShisShowRoleEditForm = true;
@@ -116,7 +119,7 @@ export default {
             this.roleForm.isTop = true;
             this.roleForm.isCreate = true;
             this.contextData = { id: -1 };
-            this.currentRole = {} as Role;
+            this.currentRole = { name: '', code: '' } as Role;
             this.isShisShowRoleEditForm = true;
         },
         delRole(): void {
@@ -139,7 +142,7 @@ export default {
         addSubNode(): void {
             this.roleForm.isTop = false;
             this.roleForm.isCreate = true;
-            this.currentRole = {} as Role;
+            this.currentRole = { name: '', code: '' } as Role;
             this.isShisShowRoleEditForm = true;
         },
         refreshRoleList(): void {

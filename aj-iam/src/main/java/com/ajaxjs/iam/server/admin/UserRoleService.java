@@ -1,12 +1,18 @@
-package com.ajaxjs.iam.server.service;
+package com.ajaxjs.iam.server.admin;
 
 import com.ajaxjs.framework.database.EnableTransaction;
-import com.ajaxjs.iam.server.controller.AdminController;
+import com.ajaxjs.iam.client.SecurityManager;
+import com.ajaxjs.iam.model.SimpleUser;
+import com.ajaxjs.iam.server.admin.controller.UserRoleController;
 import com.ajaxjs.iam.server.model.RoleToUserDTO;
-import com.ajaxjs.spring.annotation.BizAction;
+import com.ajaxjs.iam.server.model.User;
+import com.ajaxjs.spring.DiContextUtil;
 import com.ajaxjs.sqlman.Action;
+import com.ajaxjs.sqlman.BatchUpdate;
 import com.ajaxjs.sqlman.page.PageResult;
+import com.ajaxjs.util.ObjectHelper;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -14,21 +20,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
-public class AdminService implements AdminController {
-    @Override
-    @BizAction("欢迎页")
-    public Map<String, Object> welcome() {
-        Integer tenantId = TenantService.getTenantId();
-
-        return new Action("SELECT\n" +
-                "        (SELECT COUNT(id) FROM user_login_log WHERE tenant_id = ?) AS loginTimes,\n" +
-                "        (SELECT COUNT(id) FROM user WHERE stat != 1 AND tenant_id = ?) AS userNum,\n" +
-                "        (SELECT COUNT(id) FROM app WHERE stat != 1) AS clientNum,\n" +
-                "        (SELECT COUNT(id) FROM access_token WHERE tenant_id = ?) AS onlineNum,\n" +
-                "        (SELECT COUNT(id) FROM tenant WHERE stat != 1) AS tenantNum").query(tenantId, tenantId, tenantId).one();
-    }
-
+public class UserRoleService implements UserRoleController {
     @Override
     public PageResult<Map<String, Object>> userRoleList(HttpServletRequest req) {
         StringBuilder sql = new StringBuilder("""
@@ -76,6 +70,31 @@ public class AdminService implements AdminController {
         }
     }
 
+    // 全量保存和单条解除按同一用户加锁，避免并发修改角色关联。
+    private Map<String, Object> lockUser(Long userId) {
+        return new Action("""
+                SELECT t.default_role_id AS defaultRoleId FROM user u LEFT JOIN tenant t ON t.id = u.tenant_id
+                WHERE u.id = ? AND u.stat != 1 FOR UPDATE OF u FOR SHARE OF t
+                """).query(userId).one();
+    }
+
+    @Override
+    @EnableTransaction
+    public boolean removeUserRole(Long roleId, Long userId) {
+        if (roleId == null || roleId <= 0 || userId == null || userId <= 0)
+            return false;
+
+        Map<String, Object> user = lockUser(userId);
+        if (user == null)
+            return false;
+
+        Number defaultRoleId = (Number) user.get("defaultRoleId");
+        if (defaultRoleId != null && defaultRoleId.longValue() == roleId)
+            throw new IllegalStateException("租户默认角色不能单独解除");
+
+        return new Action("DELETE FROM per_user_role WHERE user_id = ? AND role_id = ?").update(userId, roleId).execute().getEffectedRows() > 0;
+    }
+
     @Override
     @EnableTransaction
     public boolean saveRoleToUser(RoleToUserDTO dto) {
@@ -85,14 +104,7 @@ public class AdminService implements AdminController {
             return false;
 
         Long userId = dto.getUserId();
-        // 按用户加锁，使同一用户的角色写入和去重顺序执行。
-        Map<String, Object> existingUser = new Action("""
-                SELECT t.default_role_id AS defaultRoleId
-                FROM user u
-                LEFT JOIN tenant t ON t.id = u.tenant_id
-                WHERE u.id = ? AND u.stat != 1
-                FOR UPDATE OF u FOR SHARE OF t
-                """).query(userId).one();
+        Map<String, Object> existingUser = lockUser(userId);
         if (existingUser == null)
             return false;
 
@@ -116,14 +128,17 @@ public class AdminService implements AdminController {
                 """);
         List<Object> deleteParams = new ArrayList<>();
         deleteParams.add(userId);
+
         if (defaultRoleId != null) {
             delete.append("AND ur.role_id <> ?\n");
             deleteParams.add(defaultRoleId);
         }
+
         if (!roleIds.isEmpty()) {
             delete.append("AND ur.role_id NOT IN (").append(placeholders).append(")");
             deleteParams.addAll(roleIds);
         }
+
         new Action(delete.toString()).update(deleteParams.toArray()).execute();
 
         if (roleIds.isEmpty())
@@ -144,4 +159,52 @@ public class AdminService implements AdminController {
         return new Action(insert).update(params.toArray()).execute().isOk();
     }
 
+    @Override
+    public boolean saveOneRoleToUsers(Long roleId, List<Long> userIds) {
+        if (ObjectHelper.isEmpty(userIds))
+            throw new IllegalArgumentException("The user id can't be empty");
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        SimpleUser user = SecurityManager.getUser();
+
+        for (Long userId : userIds) {
+            if (new Action("SELECT * FROM per_user_role WHERE role_id = ? AND user_id = ?").query(roleId, userId).one() != null) {
+                log.warn("用户已分配权限， userId: {}, roleId: {}", userId, roleId);
+
+                throw new UnsupportedOperationException("用户已分配权限");
+            }
+
+            Map<String, Object> entity = ObjectHelper.mapOf("roleId", roleId, "userId", userId);
+            entity.put("creator", user.getName());
+            entity.put("creatorId", user.getId());
+
+            rows.add(entity);
+        }
+
+        new BatchUpdate().createBatchMap(rows, "per_user_role");
+
+        return true;
+    }
+
+    @Override
+    public PageResult<User> listUserByRoleId(Long roleId, String keyword) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT u.* FROM user u
+                WHERE u.id IN (SELECT user_id FROM per_user_role WHERE role_id = ?)
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(roleId);
+
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append("""
+                    AND (LOCATE(?, u.login_id) > 0 OR LOCATE(?, u.username) > 0
+                         OR LOCATE(?, u.phone) > 0 OR LOCATE(?, u.email) > 0)
+                    """);
+            params.addAll(Collections.nCopies(4, keyword.strip()));
+        }
+
+        sql.append("ORDER BY u.id");
+
+        return new Action(sql.toString()).query(params.toArray()).pageByPageNo(DiContextUtil.getRequest(), User.class);
+    }
 }

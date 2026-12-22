@@ -13,6 +13,6 @@ export default defineConfig({
       fileName: 'index',
       cssFileName: 'style',
     },
-    rolldownOptions: { external: ['vue', 'view-ui-plus'] },
+    rolldownOptions: { external: ['vue', 'view-ui-plus', '@ajax-js/configurable-widget'] },
   },
 });

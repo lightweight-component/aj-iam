@@ -28,6 +28,7 @@ declare type PermissionEntry = import('./iam').PermissionEntry;
 declare type Role = {
     id: number;
     name: string;
+    code?: string | null;
     content: string;
     stat: number;
     createDate: string;

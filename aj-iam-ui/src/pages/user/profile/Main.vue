@@ -136,7 +136,6 @@ input.editMode {
 }
 
 textarea {
-    width: 92% !important;
     min-height: 50px !important;
     padding: 5px !important;
 

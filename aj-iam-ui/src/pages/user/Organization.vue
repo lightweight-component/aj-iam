@@ -51,8 +51,18 @@
 </template>
 
 <script lang="ts">
+import { h } from 'vue';
 import { XhrFetch } from '../../common/http';
 import { copyWriteFields, dateFormat } from '../../common/utils';
+
+type OrganizationForm = {
+  id?: number;
+  name?: string;
+  content?: string;
+  stat?: number | string;
+  createDate?: string;
+  updateDate?: string;
+};
 
 type ContextData = {
   id?: number;
@@ -61,11 +71,13 @@ type ContextData = {
 };
 
 export default {
+  props: {
+    apiRoot: { type: String, default: () => window.config?.iamApi ?? '/iam_admin_api' },
+  },
   emits: ['select-change'],
   data() {
     return {
-      roleApi: `${window.config.iamApi}/admin/org`,
-      permissionApi: `${window.config.iamApi}/admin/org`,
+      orgApi: this.apiRoot.replace(/\/$/, '') + '/admin/org',
       isShisShowRoleEditForm: false,
       orgRules: {
         name: [{ required: true, whitespace: true, message: '请输入组织名称', trigger: 'blur' }],
@@ -75,7 +87,7 @@ export default {
       // 当前组织
       currentRole: {
         name: '',
-      } as Role,
+      } as OrganizationForm,
       roleForm: {
         isTop: false,
         isCreate: false,
@@ -90,7 +102,6 @@ export default {
       return value == null ? '—' : dateFormat(value, 'yyyy-MM-dd hh:mm');
     },
     handleContextMenu(data: ContextData): void {
-      console.log(8888);
       this.contextData = data;
     },
     editRole(): void {
@@ -102,10 +113,10 @@ export default {
         return;
       }
 
-      XhrFetch.get(`${this.roleApi}/${id}`, (j: ApiResponseResult) => {
+      XhrFetch.get(`${this.orgApi}/${id}`, (j: ApiResponseResult) => {
         if (this.contextData !== node) return;
 
-        const role = j?.data as Role | null | undefined;
+        const role = j?.data as OrganizationForm | null | undefined;
         if (!j?.status || role?.id == null || String(role.id) !== String(id)) {
           this.$Message.warning(j?.status ? '未找到该组织的详情，请刷新组织列表后重试' : j?.message || '获取组织详情失败');
           return;
@@ -121,17 +132,18 @@ export default {
       this.roleForm.isTop = true;
       this.roleForm.isCreate = true;
       this.contextData = { id: -1 };
-      this.currentRole = {} as Role;
+      this.currentRole = {} as OrganizationForm;
       this.isShisShowRoleEditForm = true;
     },
     delRole(): void {
-      const treeNodeName: string = this.contextData.title || '';
+      const { id, title } = this.contextData;
+      if (id == null) return;
 
       this.$Modal.confirm({
         title: '删除组织',
-        content: `<p>确定删除 ${treeNodeName} 这个节点吗？<br />注意：该节点下<b>所有的子节点</b>也会一并被删除！</p>`,
+        render: () => h('p', ['确定删除「', title, '」这个节点吗？', h('br'), '注意：该节点下所有的子节点也会一并被删除！']),
         onOk: () => {
-          XhrFetch.del(`${this.permissionApi}/${this.contextData.id}`, (j: ApiResponseResult) => {
+          XhrFetch.del(`${this.orgApi}/${id}`, (j: ApiResponseResult) => {
             if (j.status) {
               this.$Message.success('删除成功');
               this.refreshList();
@@ -143,11 +155,11 @@ export default {
     addSubNode(): void {
       this.roleForm.isTop = false;
       this.roleForm.isCreate = true;
-      this.currentRole = {} as Role;
+      this.currentRole = {} as OrganizationForm;
       this.isShisShowRoleEditForm = true;
     },
     refreshList(): void {
-      XhrFetch.get(`${this.permissionApi}/list/-1`, (j: ApiResponseResult) => {
+      XhrFetch.get(`${this.orgApi}/list/-1`, (j: ApiResponseResult) => {
         if (j.status) this.roleTreeData = j.data as ContextData[];
         else this.$Message.warning(j.message || '获取数据失败');
       });
@@ -162,14 +174,14 @@ export default {
 
       if (this.roleForm.isCreate) {
         data.parentId = this.contextData.id;
-        XhrFetch.post(this.roleApi, data, (j: ApiResponseResult) => {
+        XhrFetch.post(this.orgApi, data, (j: ApiResponseResult) => {
           if (j.status) {
             this.$Message.success('创建成功');
             this.refreshList();
           }
         });
       } else {
-        XhrFetch.put(this.roleApi, { ...data, id: this.currentRole.id }, (j: ApiResponseResult) => {
+        XhrFetch.put(`${this.orgApi}/${this.currentRole.id}`, data, (j: ApiResponseResult) => {
           if (j.status) {
             this.$Message.success('修改成功');
             this.refreshList();
@@ -177,9 +189,8 @@ export default {
         });
       }
     },
-    onTreeNodeClk(nodeArr: any[], node: any): void {
-      // debugger
-      this.currentRole = { name: node.title, id: node.id } as Role;
+    onTreeNodeClk(_selected: ContextData[], node: ContextData): void {
+      this.currentRole = { name: node.title, id: node.id };
       this.$emit('select-change', this.currentRole);
     },
   },
@@ -203,7 +214,7 @@ h3 {
 
 .tree {
   border: 1px solid lightgray;
-  margin: 20px 0;
+  margin: 40px 0 0 0;
   border-radius: 3px;
   width: 90%;
   padding: 5px;

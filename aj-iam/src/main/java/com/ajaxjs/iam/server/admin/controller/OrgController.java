@@ -53,7 +53,7 @@ public interface OrgController {
      */
     @PutMapping("/{id}")
     @BizAction("修改组织")
-    boolean update(@PathVariable Long id, @RequestParam Organization input);
+    boolean update(@PathVariable Long id, @RequestBody Organization input);
 
     /**
      * 删除组织

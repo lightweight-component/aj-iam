@@ -4,14 +4,14 @@
 export const UserRole_List = [
     {
         title: '角色名称',
-        width: 260,
+        width: 250,
         key: 'name',
         // align: 'center',
         tree: true
     },
     {
         title: '角色说明',
-        width: 300,
+        width: 280,
         align: 'center',
         key: 'content'
     },

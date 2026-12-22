@@ -1,6 +1,6 @@
 # @ajax-js/iam-ui
 
-适用于 Vue 3 和 View UI Plus 的用户角色、角色管理和权限管理组件。
+适用于 Vue 3 和 View UI Plus 的用户角色、角色管理、权限管理和组织机构管理组件。
 
 ## 组件库
 
@@ -12,6 +12,7 @@
 ```ts
 import ViewUIPlus from 'view-ui-plus';
 import 'view-ui-plus/dist/styles/viewuiplus.css';
+import '@ajax-js/configurable-widget/style.css';
 import '@ajax-js/iam-ui/style.css';
 ```
 
@@ -40,3 +41,35 @@ import { RoleTreeTable, PermissionList } from '@ajax-js/iam-ui';
   <PermissionList api-root="/iam_admin_api" />
 </template>
 ```
+
+角色管理抽屉中的用户详情使用 `@ajax-js/configurable-widget` 的 FormLoader。宿主需注册 Vue Router 4，并在入口加载前设置 `window.__AJ_DATASERVICE_CONFIG__.adminApiRoot`。表单配置 3 的 `infoApi` 应指向用户详情接口，组件会在路径末尾追加用户 ID。
+
+## 组织机构管理
+
+从包入口导入 `import { Organization } from '@ajax-js/iam-ui'`，使用 `<Organization api-root="/iam_admin_api" />`。可监听 `select-change` 获取所选组织的 `id` 和 `name`。
+
+
+## 同步 aj-cfg-widget 库
+
+  npm run sync:widget
+
+## 用户选择器
+
+`UserPicker` 默认单选。点击“选择”后，`v-model` 接收用户 ID，`select` 事件返回包含 id、loginId、realName、username、phone、email 的对象。
+
+多选使用 `<UserPicker v-model="userIds" multiple />`，其中 `userIds` 初始化为 `ref<(number | string)[]>([])`。翻页、搜索和切换组织会保留勾选，表头全选只影响当前页。多选通过 `v-model` 返回 ID 数组，不触发单选的 `select` 事件，由宿主确认后提交。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { UserPicker } from '@ajax-js/iam-ui';
+
+const userId = ref<string | number | null>(null);
+</script>
+
+<template>
+  <UserPicker v-model="userId" api-root="/iam_admin_api" />
+</template>
+```
+
+组织树使用 `/admin/org/list/-1`。用户列表使用 `/common_api/user/page_no`，每页 9 条。选择组织后发送 `q_org_id`，按回车或点击搜索发送 `keyword`。组合搜索需要后端支持按组织限定四字段匹配。

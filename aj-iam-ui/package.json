@@ -64,6 +64,7 @@
     "target/npm/types/types/iam.d.ts"
   ],
   "peerDependencies": {
+    "@ajax-js/configurable-widget": "^1.0.2",
     "view-ui-plus": "^1.3.24",
     "vue": "^3.5.41"
   },

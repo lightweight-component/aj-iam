@@ -23,22 +23,15 @@
       </template>
       <template #action="{ row }">
         <div class="user-role-actions">
-          <a href="#" @click.prevent="showDetails(row)">查看</a>
-          <a href="#" @click.prevent="showRoleAssignment(row)">分配角色</a>
+          <a href="#" @click.prevent="detailUserId = row.id">查看用户</a>
+          <a class="assign-role" href="#" @click.prevent="showRoleAssignment(row)">分配角色</a>
         </div>
       </template>
     </Table>
 
     <Page class="user-role-pagination" :model-value="pageNo" :page-size="pageSize" :total="total" show-total show-elevator @on-change="loadPage" />
 
-    <Modal v-model="detailsVisible" title="用户详情" footer-hide>
-      <dl v-if="selectedUser" class="user-role-details">
-        <template v-for="field in detailFields" :key="field.label">
-          <dt>{{ field.label }}</dt>
-          <dd>{{ field.value ?? '—' }}</dd>
-        </template>
-      </dl>
-    </Modal>
+    <UserDetailModal v-model="detailUserId" />
 
     <Modal v-model="assignmentVisible" :title="assignmentTitle" :closable="!savingRoles" :mask-closable="!savingRoles">
       <Alert v-if="roleSaveError" type="error" show-icon>{{ roleSaveError }}</Alert>
@@ -59,7 +52,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, onMounted, reactive, ref } from 'vue';
+import UserDetailModal from './UserDetailModal.vue';
+import { getCurrentInstance, onMounted, reactive, ref } from 'vue';
 import { XhrFetch } from '../../common/http';
 import { dateFormat } from '../../common/utils';
 
@@ -97,7 +91,7 @@ const columns = [
   { title: '租户名称', key: 'tenantName', minWidth: 110 },
   { title: '角色', slot: 'roles', minWidth: 140 },
   { title: '注册日期', slot: 'createDate', width: 158 },
-  { title: '操作', slot: 'action', width: 132 },
+  { title: '操作', slot: 'action', width: 180, align: 'center' },
 ];
 
 const pageSize = 9;
@@ -111,8 +105,7 @@ const filters = reactive({ loginId: '', phone: '', email: '', tenantId: '' as nu
 const tenants = ref<{ id: number; name: string }[]>([]);
 const tenantsLoading = ref(false);
 const tenantError = ref('');
-const detailsVisible = ref(false);
-const selectedUser = ref<UserRoleRow>();
+const detailUserId = ref<number | null>(null);
 const assignmentVisible = ref(false);
 const assignmentTitle = ref('');
 const assignmentUserId = ref<number>();
@@ -135,27 +128,6 @@ function roleNames(user: UserRoleRow): string {
 
 function registrationDate(user: UserRoleRow): string {
   return user.createDate ? dateFormat(user.createDate) : '—';
-}
-
-const detailFields = computed(() => {
-  const user = selectedUser.value;
-  if (!user) return [];
-
-  return [
-    { label: 'ID', value: user.id },
-    { label: '账号', value: user.loginId },
-    { label: '用户名', value: user.username },
-    { label: '手机', value: user.phone },
-    { label: '邮件', value: user.email },
-    { label: '租户名称', value: user.tenantName },
-    { label: '角色', value: roleNames(user) },
-    { label: '注册日期', value: registrationDate(user) },
-  ];
-});
-
-function showDetails(user: UserRoleRow): void {
-  selectedUser.value = user;
-  detailsVisible.value = true;
 }
 
 function toRoleTree(nodes: RoleNode[], checkedIds: ReadonlySet<number>, excludedId?: number | null): RoleNode[] {
@@ -312,8 +284,13 @@ onMounted(() => {
   width: 160px;
 }
 
+.assign-role {
+  color: green;
+}
+
 .user-role-actions {
   display: flex;
+  justify-content: center;
   gap: 12px;
   white-space: nowrap;
 }
@@ -321,17 +298,6 @@ onMounted(() => {
 .user-role-pagination {
   margin-top: 20px;
   text-align: center;
-}
-
-.user-role-details {
-  display: grid;
-  grid-template-columns: 5em 1fr;
-  gap: 12px;
-}
-
-.user-role-details dd {
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
 .assignment-role-tree {
